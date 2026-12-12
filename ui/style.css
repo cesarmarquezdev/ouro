@@ -86,7 +86,22 @@ select.tb option { background: var(--ed-panel); color: var(--term-text) }
 
 /* panel inferior */
 .term { min-height: 0; min-width: 0; padding: 6px 0 0 10px; background: var(--term-bg); display: flex }
-.tsess { flex: 1; min-width: 0; min-height: 0 }
+.tsess { flex: 1; min-width: 0; min-height: 0; display: none; flex-direction: column }
+.tsess.on { display: flex }
+.tbox { flex: 1; min-width: 0; min-height: 0 }
+.tsess .tl { display: none }
+/* terminal estacionada: fuera de pantalla pero medible (xterm necesita estar en el DOM) */
+.park { position: fixed; left: -10000px; top: 0; width: 900px; height: 500px; visibility: hidden; pointer-events: none }
+.park .term { height: 100% }
+
+/* mosaico (punto 6, variante D): todas las terminales a la vez; la activa con borde de acento */
+.term.mosaic { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 1px; padding: 0; background: var(--ed-border) }
+.mosaic .tsess { display: flex; background: var(--term-bg); padding: 0 0 0 8px; box-shadow: inset 0 2px transparent; transition: box-shadow .15s }
+.mosaic .tsess.on { box-shadow: inset 0 2px var(--term-accent) }
+.mosaic .tsess .tl { display: block; flex: none; padding: 5px 4px 3px; font-size: 11px; color: var(--term-dim); white-space: pre; overflow: hidden; text-overflow: ellipsis }
+.mosaic .tsess.on .tl { color: var(--term-text) }
+.mosaic .tsess[data-st=work] .tl { color: var(--term-accent) }
+.mosaic .tsess[data-st=done] .tl, .mosaic .tsess[data-st=wait] .tl { color: var(--c-str, #98c379) }
 .term .xterm-viewport { background: transparent !important }
 .io { flex: 1; min-height: 0; display: grid; grid-template-columns: 2fr 3fr; background: var(--term-bg) }
 .io > div { display: flex; flex-direction: column; min-height: 0 }
@@ -198,7 +213,32 @@ select.tb option { background: var(--ed-panel); color: var(--term-text) }
 .wsl.on { background: color-mix(in srgb, var(--term-text) 10%, transparent); color: var(--term-text) }
 .wsl .wsb { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 2px 0 8px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer }
 .wsl.on .wsb b { color: var(--term-accent) }
-.wsl .unr { width: 6px; height: 6px; border-radius: 3px; background: var(--term-accent) }
+/* estado de cada espacio: trabajando (late), terminó / te espera, escribió, error, muerto */
+.wsl .st { width: 6px; height: 6px; border-radius: 3px; flex: none; background: var(--term-accent) }
+.wsl .st.work { animation: late 1.1s ease-in-out infinite }
+.wsl .st.done, .wsl .st.wait { background: var(--c-str, #98c379); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-str, #98c379) 30%, transparent) }
+.wsl .st.unr { background: var(--term-muted) }
+.wsl .st.err { background: #e06c75 }
+.wsl .st.dead { background: none; box-shadow: inset 0 0 0 1px var(--term-dim) }
+@keyframes late { 50% { opacity: .25; transform: scale(.7) } }
+@media (prefers-reduced-motion: reduce) { .wsl .st.work { animation: none } }
 .wsl .x { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--term-dim); cursor: pointer; opacity: 0 }
 .wsl:hover .x { opacity: 1 }
 .wsl .x:hover { color: var(--term-text) }
+
+/* teclas en ajustes */
+.keys-top { display: flex; gap: 8px; align-items: center; margin-bottom: 10px }
+.keys-top .sel { width: 260px }
+.keys { display: grid; grid-template-columns: minmax(190px, max-content) 1fr; gap: 4px 16px; align-items: center }
+.keys label { color: var(--term-muted) }
+.kcell { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.kb { min-width: 120px; text-align: left; background: var(--bg); border: 1px solid var(--ed-border); border-radius: 5px; padding: 3px 10px; cursor: pointer; color: var(--term-text) }
+.kb:hover { border-color: var(--term-muted) }
+.kb.mine { border-color: color-mix(in srgb, var(--term-accent) 50%, var(--ed-border)) }
+.kb.rec { border-color: var(--term-accent); color: var(--term-accent); animation: late 1.1s ease-in-out infinite }
+.clash { color: #e5c07b; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+
+/* ventana de un panel despegado */
+.sat .title .brand { text-transform: lowercase }
+.sat .title { padding-left: 10px }
+.sat .dock { border-top: 0 }

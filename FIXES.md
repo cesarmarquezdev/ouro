@@ -5,28 +5,13 @@
 ### 3. Dictado de voz en la terminal (y editor)
 - **Pedido de César:** dictar en vez de escribir, sobre todo para hablarle a Claude. Win+H de Windows descartado: la UI es fea y no va fino.
 - **Paso 0 (sin código):** probar **Handy** (github.com/cjpais/Handy): open source, offline, Tauri + Rust como Ouro, Whisper/Parakeet locales, atajo push-to-talk que pega el texto en el campo activo. Si anda bien en Ouro, no hay nada que construir.
+- **Modelo candidato (2026-12-11):** Cohere Transcribe 2 **Nano** (450M, Apache 2.0, salió el 7/12, entiende español). Pesa 912 MB en BF16; hay GGUF cuantizados. Ports: `handy-computer/transcribe.cpp` (del equipo de Handy) y `second-state/cohere_transcribe_rs` (Rust). Sin streaming nativo y sin datos de velocidad en CPU: hay que medirlo contra Parakeet/Whisper.
 - **Si no convence:** integrarlo nativo en Ouro con la misma receta: micrófono en el front (`getUserMedia`) → PCM a Rust → `whisper-rs` con modelo `base`/`small` → texto a `termApi.send` sin Enter. Costo: el modelo pesa 150–500 MB y el binario crece; descargar el modelo la primera vez que se use, no incluirlo en el instalador.
-
-### 6. Varias terminales y paneles libres (Ouro se adapta al usuario)
-- **Pedido de César:** varias terminales a la vez (varios agentes en simultáneo), poner una terminal donde quiera (p. ej. donde está el explorador), un panel de git log. Mantener el look actual de Ouro: mejoras encima, no rediseño.
-- **Hoy:** Rust tiene **un solo** PTY (`src-tauri/src/main.rs:179-230`, eventos `pty`/`pty-exit` globales).
-- **Plan:**
-  1. Rust: `HashMap<id, sesión>`; `pty_start` devuelve id; `pty_write`/`pty_resize` reciben id; eventos `pty:<id>`.
-  2. Front: la terminal pasa a ser un componente por id, con pestañas de terminal (+ para abrir otra).
-  3. Paneles donde cada uno es UNA cosa (terminal, archivo o carpeta), estilo Warp.
-  4. Git log = terminal con un comando prefijado (`git log --graph --oneline --all`), sin componente nuevo.
-- **Maqueta:** https://claude.ai/artifact/DnWxPf9mNorDUnZvseR48J (v1 = 4 lugares fijos; v2 = paneles estilo Warp).
-- **Avance:** pasos 1 y 2 hechos. César eligió la **variante B** (espacios 1–9 en la barra de abajo, página "5 variantes" de la maqueta). Falta: puntitos de estado reales (punto 9, OSC 7501), mosaico (variante D) como extra.
 
 ### 7. Regla de la casa: limpio, veloz y ligero
 - Sin build step en el front, mínimas dependencias, nada pesado dentro del instalador (modelos de voz se descargan aparte).
 - Antes de meter algo grande, medir: tiempo de arranque, RAM y tamaño del `.exe`.
 - **Ouro se adapta al usuario, no el usuario a Ouro.** Nada de topes ni tamaños fijos que obliguen a cambiar cómo uno trabaja (bajar el zoom, mover paneles) para que algo funcione. Paneles y bordes se arrastran libres; si hace falta un límite, que sea solo el mínimo para que no desaparezca algo. Ej.: el panel del costado sin tope (ver Hechos).
-
-### 8. Ver artifacts de claude.ai dentro de Ouro
-- **Idea:** links `claude.ai/artifact/...` (en la terminal o la paleta) se abren en una **ventana propia de Ouro** (`WebviewWindow` de Tauri), no en Brave. Login de claude.ai una vez; la sesión queda en el perfil de WebView2.
-- **No sirve:** meter claude.ai en un `<iframe>` del panel; casi seguro lo bloquea (frame-ancestors / X-Frame-Options).
-- **Después:** como panel dentro de la ventana principal (multi-webview de Tauri, hoy detrás de la feature `unstable`).
 
 ### 9. Ideas sacadas de Rune (rune.build, IDE de unstablebuild; no es el framework anomalyco/rune)
 - **Estado de agentes por OSC 7501:** su web dice que Claude Code, OpenCode y Pi reportan estado/progreso con esa secuencia. Si es cierto, los puntitos de estado (v3 de la maqueta) salen sin adivinar. **Verificar antes de construir.**
@@ -34,23 +19,24 @@
 - **Alias / layouts con nombre** en `~/.ouro.json` (p. ej. `revisar` = nueva terminal + `git fetch` + `claude`). Más adelante.
 - **No copiar:** contenedores / Rune Network, 300 lenguajes, render nativo propio. Va contra "limpio y ligero".
 
-### 14. Despegar paneles a otra ventana (dos pantallas)
-- **Pedido de César:** trabaja con dos pantallas. Quiere el código en una y la terminal en otra, **con un solo Ouro**, no abriendo dos apps. Que los atajos (Ctrl+`, Ctrl+Tab, Alt+1…9) sigan saltando entre ambas como si fuera una sola ventana. Es el corazón de la modularidad.
-- **Se puede:** Tauri abre varias ventanas (`WebviewWindow`) de la misma app. Las terminales ya viven en Rust (`HashMap<id, …>`, evento `pty` = `[id, texto]`, punto 6), así que una ventana nueva se engancha al mismo PTY sin reiniciarlo: el agente sigue corriendo.
-- **Plan:**
-  1. Botón "⧉ despegar" en la cabecera de cada panel (y comando en la paleta): abre una ventana con solo ese panel; el lugar en la principal se libera.
-  2. Estado compartido por eventos de Tauri (espacio activo, archivo abierto, guardar). Una sola fuente de verdad en Rust o en la ventana principal.
-  3. Atajos entre ventanas: Ctrl+` / Alt+1…9 hacen `setFocus()` a la ventana donde esté ese panel.
-  4. Recordar en `~/.ouro.json` qué panel estaba despegado, en qué monitor y con qué tamaño; al abrir Ouro vuelve igual. Si ese monitor no está, vuelve a la ventana principal.
-  5. Cerrar la ventana despegada = el panel vuelve a la principal (no mata la terminal).
+### 16. Abierto tras 6/8/14/15 (2026-12-11)
+- **OSC 7501:** Claude Code 2.1.346 pregunta `OSC 7501;?` y no manda estados aunque se le conteste según el spec (probado 3 veces con un PTY de Windows); lo más probable es que ConPTY no deje pasar la respuesta. Ouro ya parsea 7501 si algún día llega; hoy los estados salen del título. Si se quiere insistir: probar con ConPTY nuevo (`conpty.dll` de Windows Terminal) o pedirle a Anthropic un modo sin pregunta.
+- **Artifacts como panel** dentro de la ventana principal (multi-webview de Tauri, feature `unstable`). Hoy: ventana propia.
+- **Login de claude.ai con Google** en WebView2 puede fallar (Google bloquea webviews embebidas); con email + código funciona.
+- **Links partidos en dos líneas** de la terminal no se detectan (los OSC 8 que imprime Claude Code sí).
 
-### 15. Moverse por todo Ouro sin mouse
-- **Pedido de César:** no soltar el teclado para agarrar el mouse.
-- **Hoy hay:** Ctrl+` (terminal ↔ editor), Ctrl+P (saltar a pestañas, terminal, entrada/salida), Alt+1…9 (espacios), Ctrl+Tab.
-- **Falta:**
-  5. **Atajos configurables** en `~/.ouro.json` (y en Ajustes): cada uno elige sus teclas. Ouro se adapta al teclado del usuario, no al revés.
+## Hechos
 
-## Hechos (pendiente recompilar y probar en la app)
+- **2026-12-11 · Panel del costado sin tope de verdad:** el ancho se dividía por el zoom dos veces (`webview.setZoom` ya achica `innerWidth`); a 130 % el panel creía que la ventana era más chica. Fuera también los topes de 1600/600/900 px.
+- **2026-12-11 · Teclas configurables** (punto 15.5): una tabla `KEYS` en `ui/app.js`; Ajustes → teclas graba la combinación, avisa choques (gana la del usuario) y guarda en `~/.ouro.json` → `keys`. Funciona con teclado US y latino (por posición y por lo que escribe: ñ, +, -). AltGr no dispara atajos. Prueba: `node scripts/test-keys.mjs` (36 casos).
+- **2026-12-11 · Estado de agentes** (punto 6, puntitos): verificado que Claude Code pone `◐◑◒◓` en el título mientras trabaja y `✳` al terminar. Punto que late = trabajando; verde = terminó mientras no mirabas; gris = escribió; hueco = proceso terminado.
+- **2026-12-11 · Mosaico** (punto 6, variante D): ▦ en la barra de abajo o Ctrl+Shift+G. Columnas según la forma del panel (cada terminal cerca de 2.4:1).
+- **2026-12-11 · Despegar paneles** (punto 14, pasos 1–5): ⧉ en cada panel o la paleta. Rust guarda el último 1 MB de cada terminal (`pty_replay`); la ventana nueva lo reproduce y sigue en vivo, sin reiniciar la shell. Espacios, carpeta, entrada/salida y visualizador se sincronizan por eventos; las teclas que la ventana despegada no maneja se las pasa a la principal. Recuerda monitor, posición y tamaño (`geo_<panel>`); si el monitor ya no está, vuelve a la principal. Cerrar la ventana devuelve el panel. Cerrar la principal cierra todo.
+  - Bug encontrado al probar: al engancharse, el xterm nuevo volvía a contestar la pregunta de cursor de ConPTY (`ESC[6n`) y la shell se comía la primera letra del comando siguiente. Ahora la contesta Rust y solo la ventana que muestra la terminal responde preguntas.
+  - Medido: la ventana despegada carga en 78 ms (sin Monaco) y cuesta ~30 MB; abrirla, 128 ms.
+- **2026-12-11 · Artifacts de claude.ai** (punto 8): clic en un link de la terminal (OSC 8 o texto) → `claude.ai` en una ventana de Ouro; el resto, al navegador. La página remota no puede llamar a Rust (verificado: "not allowed by ACL").
+- **Cómo probar Ouro sin tocar el de uso diario:** lanzar `ouro.exe` con `USERPROFILE=<carpeta temporal>`, `WEBVIEW2_USER_DATA_FOLDER=<otra>` y `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`; cada ventana aparece en `http://127.0.0.1:9333/json/list` y se maneja por CDP (evaluar JS, capturas, errores).
+
 
 - **2026-12-06 · Cerrar el preview** (antes punto 10): × en la etiqueta "preview · archivo" (o "imagen · …") vuelve al visualizador.
 - **2026-12-06 · Explorador con la terminal agrandada** (antes punto 11): agrandar ya no esconde el explorador; Ctrl+B lo muestra sin salir de agrandar.
