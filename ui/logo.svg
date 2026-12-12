@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="180" y1="840" x2="840" y2="180">
+      <stop offset="0" stop-color="#c678dd"/><stop offset=".55" stop-color="#61afef"/><stop offset="1" stop-color="#56b6c2"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="#14161b"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="224" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="12"/>
+  <!-- cola fina -> cuerpo -> cabeza: la serpiente que se muerde la cola -->
+  <path d="M704.8 282.2 A300 300 0 0 1 801.8 434.4" fill="none" stroke="url(#g)" stroke-width="46" stroke-linecap="round"/>
+  <path d="M801.8 434.4 A300 300 0 1 1 512 212" fill="none" stroke="url(#g)" stroke-width="92" stroke-linecap="round"/>
+  <ellipse cx="540" cy="212" rx="78" ry="58" fill="url(#g)"/>
+  <circle cx="568" cy="194" r="13" fill="#14161b"/>
+  <!-- prompt de terminal -->
+  <path d="M420 452 L506 518 L420 584" fill="none" stroke="#e6e6e6" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M548 590 H640" stroke="#e6e6e6" stroke-width="40" stroke-linecap="round"/>
+</svg>
